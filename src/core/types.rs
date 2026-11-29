@@ -1,4 +1,5 @@
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicU64, Ordering};
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone)]
@@ -7,6 +8,9 @@ pub struct ConnectionRequest {
     pub domain: Option<String>,
     pub port: u16,
 }
+
+pub static UPLOAD_BYTES: AtomicU64 = AtomicU64::new(0);
+pub static DOWNLOAD_BYTES: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ExecutionPlan {

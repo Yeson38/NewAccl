@@ -5,13 +5,15 @@ use hyper::service::service_fn;
 use hyper::{Request, Response, StatusCode};
 use hyper_util::rt::TokioIo;
 use crate::core::engine::EngineDispatcher;
-use crate::core::types::ConnectionRequest;
+use crate::core::types::{ConnectionRequest, UPLOAD_BYTES, DOWNLOAD_BYTES};
 use crate::core::executor::{build_candidates, Racer};
 use futures_util::stream::iter;
+use std::sync::atomic::Ordering;
 
 use bytes::Bytes;
 use http_body_util::{BodyExt, Empty};
 use http_body_util::combinators::BoxBody;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 type RespBody = BoxBody<Bytes, hyper::Error>;
 
@@ -20,7 +22,6 @@ fn empty_body() -> RespBody {
 }
 
 pub async fn start_proxy_server(dispatcher: Arc<EngineDispatcher>) -> anyhow::Result<()> {
-    // 这里如果报错，会向上抛出，由 background.rs 捕获
     let listener = TcpListener::bind("127.0.0.1:8443").await?;
     tracing::info!("代理服务启动成功: 127.0.0.1:8443");
 
@@ -87,8 +88,37 @@ async fn handle_connect(
                 match Racer::race(stream_iter).await {
                     Ok(mut upstream) => {
                         tracing::info!("Tunnel established: {}:{}", host, port);
-                        if let Err(e) = tokio::io::copy_bidirectional(&mut upgraded, &mut upstream).await {
-                            tracing::debug!("Copy disconnected: {}:{} - {}", host, port, e);
+                        
+                        // 手写带流量统计的双向转发
+                        let (mut client_read, mut client_write) = tokio::io::split(upgraded);
+                        let (mut server_read, mut server_write) = tokio::io::split(upstream);
+
+                        let mut client_buf = vec![0u8; 8192];
+                        let mut server_buf = vec![0u8; 8192];
+
+                        loop {
+                            tokio::select! {
+                                // 客户端 -> 服务器 (上传)
+                                n = client_read.read(&mut client_buf) => {
+                                    match n {
+                                        Ok(0) | Err(_) => break,
+                                        Ok(n) => {
+                                            if server_write.write_all(&client_buf[..n]).await.is_err() { break; }
+                                            UPLOAD_BYTES.fetch_add(n as u64, Ordering::Relaxed);
+                                        }
+                                    }
+                                }
+                                // 服务器 -> 客户端 (下载)
+                                n = server_read.read(&mut server_buf) => {
+                                    match n {
+                                        Ok(0) | Err(_) => break,
+                                        Ok(n) => {
+                                            if client_write.write_all(&server_buf[..n]).await.is_err() { break; }
+                                            DOWNLOAD_BYTES.fetch_add(n as u64, Ordering::Relaxed);
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     Err(e) => {
