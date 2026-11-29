@@ -18,10 +18,9 @@ pub fn run_ui() {
     let (cmd_tx, cmd_rx) = unbounded::<Command>();
     let (event_tx, event_rx) = unbounded::<Event>();
 
-    // 全局响应式状态
     let logs = signal(Vec::<String>::new());
     let is_running = signal(false);
-    let current_page = signal("home".to_string()); // 当前页面状态
+    let current_page = signal("home".to_string()); 
 
     // 后台 Tokio 运行时
     thread::spawn(move || {
@@ -33,7 +32,6 @@ pub fn run_ui() {
     App::new()
         .window("NewAccl 加速器", Size::new(800.0, 600.0), move || {
             
-            // 1. 轮询 Channel 更新 Signal
             let logs_local = logs.clone();
             let is_running_local = is_running.clone();
             spawn_local(async move {
@@ -55,21 +53,9 @@ pub fn run_ui() {
                 }
             });
 
-            // 用于生成侧边栏按钮的辅助闭包
-            let nav_button = |label: &str, page: &str, current_page: Signal<String>| {
-                let page_str = page.to_string();
-                let is_active = move || current_page.get() == page_str;
-                view! {
-                    <Button @click=move || current_page.set(page.to_string())>
-                        { label.to_string() }
-                    </Button>
-                }
-            };
-
             let cmd_tx_start = cmd_tx.clone();
             let cmd_tx_stop = cmd_tx.clone();
             
-            // 信号克隆，供不同的视图使用
             let page_sig = current_page.clone();
             let logs_sig = logs.clone();
             let running_sig = is_running.clone();
@@ -79,7 +65,7 @@ pub fn run_ui() {
                 <Row gap=Spacing::None padding=Spacing::None>
                     
                     // ================= 左侧导航栏 =================
-                    <Column gap=Spacing::Sm padding=Spacing::Lg background=Color::rgba(30, 30, 30, 255)>
+                    <Column gap=Spacing::Sm padding=Spacing::Lg background=Color::Rgba(30, 30, 30, 255)>
                         <Text text_style=TextStyle::Title>"NewAccl"</Text>
                         <Text text_style=TextStyle::Caption>"v0.1.0"</Text>
                         
@@ -91,7 +77,7 @@ pub fn run_ui() {
                     </Column>
 
                     // ================= 右侧内容区 =================
-                    <Column flex=1.0 gap=Spacing::Lg padding=Spacing::Xl>
+                    <Column gap=Spacing::Lg padding=Spacing::Xl>
                         { move || {
                             match current_page.get().as_str() {
                                 "home" => view! {
@@ -99,7 +85,7 @@ pub fn run_ui() {
                                         <Text text_style=TextStyle::Title>"首页控制面板"</Text>
                                         <Row gap=Spacing::Md>
                                             <Text text_style=TextStyle::Body>
-                                                { move || if running_sig_home.get() { "● 运行中" } else { "○ 已停止" } }
+                                                { move || if running_sig_home.get() { "● 运行中".to_string() } else { "○ 已停止".to_string() } }
                                             </Text>
                                         </Row>
                                         <Row gap=Spacing::Lg>
