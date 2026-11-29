@@ -4,3 +4,4 @@ ca.crt
 ca.key
 gost*
 *.tar.gz
+Cargo.lock
