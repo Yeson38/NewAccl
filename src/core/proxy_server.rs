@@ -80,16 +80,15 @@ async fn handle_connect(
     tokio::spawn(async move {
         match hyper::upgrade::on(req).await {
             Ok(upgraded) => {
-                let mut upgraded = TokioIo::new(upgraded);
+                let upgraded = TokioIo::new(upgraded);
                 
                 let candidates = build_candidates(plan, conn_req.clone());
                 let stream_iter = iter(candidates);
                 
                 match Racer::race(stream_iter).await {
-                    Ok(mut upstream) => {
+                    Ok(upstream) => {
                         tracing::info!("Tunnel established: {}:{}", host, port);
                         
-                        // 手写带流量统计的双向转发
                         let (mut client_read, mut client_write) = tokio::io::split(upgraded);
                         let (mut server_read, mut server_write) = tokio::io::split(upstream);
 
@@ -98,7 +97,6 @@ async fn handle_connect(
 
                         loop {
                             tokio::select! {
-                                // 客户端 -> 服务器 (上传)
                                 n = client_read.read(&mut client_buf) => {
                                     match n {
                                         Ok(0) | Err(_) => break,
@@ -108,7 +106,6 @@ async fn handle_connect(
                                         }
                                     }
                                 }
-                                // 服务器 -> 客户端 (下载)
                                 n = server_read.read(&mut server_buf) => {
                                     match n {
                                         Ok(0) | Err(_) => break,

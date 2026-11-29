@@ -55,7 +55,6 @@ pub fn run_ui() {
                 loop {
                     sleep(Duration::from_millis(500)).await;
                     
-                    // 处理日志
                     while let Ok(event) = event_rx.try_recv() {
                         match event {
                             Event::Log(msg) => {
@@ -70,11 +69,10 @@ pub fn run_ui() {
                         }
                     }
 
-                    // 计算流量速度 (每 500ms)
                     let current_up = UPLOAD_BYTES.load(Ordering::Relaxed);
                     let current_down = DOWNLOAD_BYTES.load(Ordering::Relaxed);
                     
-                    let up_diff = current_up.saturating_sub(last_up) * 2; // 乘 2 转为每秒
+                    let up_diff = current_up.saturating_sub(last_up) * 2;
                     let down_diff = current_down.saturating_sub(last_down) * 2;
                     
                     last_up = current_up;
@@ -83,7 +81,6 @@ pub fn run_ui() {
                     up_speed_local.set(format!("{:.2} KB/s", up_diff as f64 / 1024.0));
                     down_speed_local.set(format!("{:.2} KB/s", down_diff as f64 / 1024.0));
                     
-                    // 极简流量柱状图
                     let up_bar = "|".repeat((up_diff / 1024).min(50) as usize);
                     let down_bar = "|".repeat((down_diff / 1024).min(50) as usize);
                     up_chart_local.set(up_bar);
@@ -96,42 +93,40 @@ pub fn run_ui() {
             
             let page_sig = current_page.clone();
             let page_nav = current_page.clone();
-            
             let running_home = is_running.clone();
 
             view! {
                 <Row gap=Spacing::None padding=Spacing::None>
                     
                     // ================= 侧边栏导航 =================
-                    // 移除所有 emoji，仅用文本和间距
-                    <Column gap=Spacing::Sm padding=Spacing::Lg background=Color::Rgb(240, 240, 240)> 
+                    <Column gap=Spacing::Sm padding=Spacing::Lg>
                         <Column gap=Spacing::Xs>
                             <Text text_style=TextStyle::Title>"NewAccl"</Text>
                             <Text text_style=TextStyle::Caption>"Network Accelerator"</Text>
                         </Column>
                         
                         <Column gap=Spacing::Xs margin_top=Spacing::Lg>
-                            <Button @click=move || page_nav.set("home".to_string())>" 首页"</Button>
+                            <Button @click=move || page_nav.set("home".to_string())>"首页"</Button>
                             <Button @click={
                                 let p = page_nav.clone();
                                 move || p.set("config".to_string())
-                            }>" 配置"</Button>
+                            }>"配置"</Button>
                             <Button @click={
                                 let p = page_nav.clone();
                                 move || p.set("logs".to_string())
-                            }>" 日志"</Button>
+                            }>"日志"</Button>
                             <Button @click={
                                 let p = page_nav.clone();
                                 move || p.set("traffic".to_string())
-                            }>" 流量"</Button>
+                            }>"流量"</Button>
                             <Button @click={
                                 let p = page_nav.clone();
                                 move || p.set("settings".to_string())
-                            }>" 设置"</Button>
+                            }>"设置"</Button>
                             <Button @click={
                                 let p = page_nav.clone();
                                 move || p.set("about".to_string())
-                            }>" 关于"</Button>
+                            }>"关于"</Button>
                         </Column>
                     </Column>
 
@@ -144,7 +139,7 @@ pub fn run_ui() {
                                 <Text text_style=TextStyle::Title>"控制面板"</Text>
                                 <Column gap=Spacing::Md>
                                     <Text text_style=TextStyle::Body>
-                                        { move || if running_home.get() { "状态: 运行中" } else { "状态: 已停止" } }
+                                        { move || if running_home.get() { "状态: 运行中".to_string() } else { "状态: 已停止".to_string() } }
                                     </Text>
                                     <Row gap=Spacing::Lg>
                                         <Button @click={
@@ -174,13 +169,10 @@ pub fn run_ui() {
                                         let _ = fs::write("config.json", config_content.get());
                                     }>"保存文件"</Button>
                                 </Row>
-                                // 老实搞个代码框（深色背景，等宽文本的滚动区）
                                 <ScrollView height=400.0>
-                                    <Container background=Color::Rgb(40, 44, 52) padding=Spacing::Md>
-                                        <Text text_style=TextStyle::Code>
-                                            { move || config_content.get() }
-                                        </Text>
-                                    </Container>
+                                    <Text text_style=TextStyle::Caption>
+                                        { move || config_content.get() }
+                                    </Text>
                                 </ScrollView>
                             </Column>
                         </Show>
@@ -189,13 +181,10 @@ pub fn run_ui() {
                         <Show when=move || current_page.get() == "logs">
                             <Column gap=Spacing::Md height=500.0>
                                 <Text text_style=TextStyle::Title>"实时运行日志"</Text>
-                                // 老实的日志框
                                 <ScrollView height=450.0>
-                                    <Container background=Color::Rgb(30, 30, 30) padding=Spacing::Md>
-                                        <Text text_style=TextStyle::Code color=Color::Rgb(200, 200, 200)>
-                                            { move || logs.get().join("\n") }
-                                        </Text>
-                                    </Container>
+                                    <Text text_style=TextStyle::Caption color=Color::rgb(100, 100, 100)>
+                                        { move || logs.get().join("\n") }
+                                    </Text>
                                 </ScrollView>
                             </Column>
                         </Show>
@@ -204,28 +193,27 @@ pub fn run_ui() {
                         <Show when=move || current_page.get() == "traffic">
                             <Column gap=Spacing::Xl>
                                 <Text text_style=TextStyle::Title>"网络流量监控"</Text>
-                                <Row gap=Spacing::Xxl>
+                                <Row gap=Spacing::Xl>
                                     <Column gap=Spacing::Sm>
                                         <Text text_style=TextStyle::Body>"上传速度"</Text>
-                                        <Text text_style=TextStyle::Title color=Color::Rgb(0, 120, 212)>
+                                        <Text text_style=TextStyle::Title color=Color::rgb(0, 120, 212)>
                                             { move || up_speed.get() }
                                         </Text>
                                     </Column>
                                     <Column gap=Spacing::Sm>
                                         <Text text_style=TextStyle::Body>"下载速度"</Text>
-                                        <Text text_style=TextStyle::Title color=Color::Rgb(0, 150, 136)>
+                                        <Text text_style=TextStyle::Title color=Color::rgb(0, 150, 136)>
                                             { move || down_speed.get() }
                                         </Text>
                                     </Column>
                                 </Row>
-                                // 极简文本图表
                                 <Column gap=Spacing::Md margin_top=Spacing::Lg>
                                     <Text text_style=TextStyle::Caption>"上行趋势 (|)"</Text>
-                                    <Text text_style=TextStyle::Code color=Color::Rgb(0, 120, 212)>
+                                    <Text text_style=TextStyle::Caption color=Color::rgb(0, 120, 212)>
                                         { move || up_chart.get() }
                                     </Text>
                                     <Text text_style=TextStyle::Caption>"下行趋势 (|)"</Text>
-                                    <Text text_style=TextStyle::Code color=Color::Rgb(0, 150, 136)>
+                                    <Text text_style=TextStyle::Caption color=Color::rgb(0, 150, 136)>
                                         { move || down_chart.get() }
                                     </Text>
                                 </Column>
@@ -236,13 +224,11 @@ pub fn run_ui() {
                         <Show when=move || current_page.get() == "settings">
                             <Column gap=Spacing::Lg>
                                 <Text text_style=TextStyle::Title>"系统设置"</Text>
-                                <Container background=Color::Rgb(250, 250, 250) padding=Spacing::Lg>
-                                    <Column gap=Spacing::Md>
-                                        <Text text_style=TextStyle::Body>"监听端口: 8443 (需重启)"</Text>
-                                        <Text text_style=TextStyle::Body>"启动时接管系统代理: 开启"</Text>
-                                        <Text text_style=TextStyle::Body>"静默启动: 关闭"</Text>
-                                    </Column>
-                                </Container>
+                                <Column gap=Spacing::Md>
+                                    <Text text_style=TextStyle::Body>"监听端口: 8443 (需重启)"</Text>
+                                    <Text text_style=TextStyle::Body>"启动时接管系统代理: 开启"</Text>
+                                    <Text text_style=TextStyle::Body>"静默启动: 关闭"</Text>
+                                </Column>
                             </Column>
                         </Show>
 
@@ -251,7 +237,7 @@ pub fn run_ui() {
                             <Column gap=Spacing::Lg>
                                 <Text text_style=TextStyle::Title>"关于 NewAccl"</Text>
                                 <Text text_style=TextStyle::Body>"基于 hakimi 与 Watt Toolkit 思想融构的开源加速器。"</Text>
-                                <Text text_style=TextStyle::Body>"核心引擎: Rust + Tokio + Hyper + Mitsuami (原生 UI)"</Text>
+                                <Text text_style=TextStyle::Body>"核心引擎: Rust + Tokio + Hyper + Mitsuami"</Text>
                                 <Text text_style=TextStyle::Caption>"License: MIT"</Text>
                             </Column>
                         </Show>
